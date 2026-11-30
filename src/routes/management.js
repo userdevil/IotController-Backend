@@ -267,9 +267,11 @@ router.post('/devices/:systemId/parameters', async (req, res) => {
     // execute only the configured coil packet after an MQTT trigger.
     if (parameterType === 26) {
       if (parameterSource !== 12 || cleanedModbusHex.length !== 16 ||
-          cleanedModbusHex.substring(2, 4) !== '05') {
+          cleanedModbusHex.substring(2, 4) !== '05' ||
+          Number(baud_rate ?? 0) !== 0 || Number(data_bits ?? 0) !== 0 ||
+          Number(parity ?? 0) !== 0 || Number(stop_bits ?? 0) !== 0) {
         return res.status(400).json({
-          error: 'MQTT relay commands require source 12 and one complete 8-byte FC05 frame',
+          error: 'MQTT relay commands require source 12, 9600 8N1, and one complete 8-byte FC05 frame',
         });
       }
       const check = validateModbusRtuRequest(cleanedModbusHex);
