@@ -253,6 +253,25 @@ router.post('/devices/:systemId/parameters', async (req, res) => {
 
     const trimmedName = param_name.trim().substring(0, 9);
     const cleanedModbusHex = (modbus_req_hex || '').trim().replace(/\s+/g, '').toUpperCase();
+    const parameterType = Number(para_type ?? 0);
+    const sourceType = Number(source_type ?? 12);
+
+    if (parameterType === 26) {
+      if (sourceType !== 12) {
+        return res.status(400).json({ error: 'MQTT relay command parameters must use RS485 source type 12' });
+      }
+      if (!/^(?:[0-9A-F]{2}){8}$/.test(cleanedModbusHex)) {
+        return res.status(400).json({ error: 'MQTT relay commands require one 8-byte Modbus RTU FC05 frame' });
+      }
+      const frame = Buffer.from(cleanedModbusHex, 'hex');
+      const slave = frame[0];
+      const functionCode = frame[1];
+      const coil = (frame[2] << 8) | frame[3];
+      const coilValue = (frame[4] << 8) | frame[5];
+      if (slave < 1 || slave > 247 || functionCode !== 5 || coil > 7 || ![0x0000, 0xFF00].includes(coilValue)) {
+        return res.status(400).json({ error: 'Supported MQTT relay frame: slave 1-247, FC05, coil 0-7, value 0000 or FF00' });
+      }
+    }
 
     if (cleanedModbusHex.length > 29) {
       return res
@@ -274,8 +293,8 @@ router.post('/devices/:systemId/parameters', async (req, res) => {
       {
         $set: {
           param_name: trimmedName,
-          source_type: source_type ?? 12,
-          para_type: para_type ?? 0,
+          source_type: sourceType,
+          para_type: parameterType,
           rs485_mode: rs485_mode ?? 0,
           rs485_data_type: rs485_data_type ?? 1,
           baud_rate: baud_rate ?? 0,
