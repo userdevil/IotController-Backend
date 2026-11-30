@@ -972,6 +972,8 @@
       const source = document.getElementById('paramSource');
       const functionCode = document.getElementById('mbFunction');
       const baud = document.getElementById('paramBaud');
+      const serialFields = ['paramBaud', 'paramDataBits', 'paramParity', 'paramStopBits'];
+      serialFields.forEach(id => { document.getElementById(id).disabled = commandOnly; });
       if (commandOnly) {
         source.value = '12';
         source.disabled = true;
@@ -1225,6 +1227,9 @@
       document.getElementById('paramName').value = '';
       document.getElementById('paramPurpose').value = '0';
       document.getElementById('paramSource').disabled = false;
+      ['paramBaud', 'paramDataBits', 'paramParity', 'paramStopBits'].forEach(id => {
+        document.getElementById(id).disabled = false;
+      });
       document.getElementById('mbFunction').value = '3';
       document.getElementById('mbRegister').value = 0;
       document.getElementById('mbCount').value = 2;
