@@ -943,7 +943,8 @@
       const slave = parseInt(document.getElementById('mbSlave').value) || 1;
       const fc = parseInt(document.getElementById('mbFunction').value) || 3;
       const reg = parseInt(document.getElementById('mbRegister').value) || 0;
-      const cnt = parseInt(document.getElementById('mbCount').value) || 2;
+      const parsedCount = parseInt(document.getElementById('mbCount').value, 10);
+      const cnt = Number.isNaN(parsedCount) ? 2 : parsedCount;
 
       const valueOrCount = (fc === 5) ? cnt : Math.max(1, cnt);
       const bytes = [
