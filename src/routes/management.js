@@ -252,6 +252,8 @@ router.post('/devices/:systemId/parameters', async (req, res) => {
     }
 
     const trimmedName = param_name.trim().substring(0, 9);
+    const parameterType = Number(para_type ?? 0);
+    const parameterSource = Number(source_type ?? 12);
     const cleanedModbusHex = (modbus_req_hex || '').trim().replace(/\s+/g, '').toUpperCase();
 
     if (cleanedModbusHex.length > 29) {
@@ -260,8 +262,21 @@ router.post('/devices/:systemId/parameters', async (req, res) => {
         .json({ error: 'Modbus request hex cannot exceed 29 characters (firmware buffer limit)' });
     }
 
-    // Optional validation of CRC if RS485 source and modbus hex is provided
-    if (cleanedModbusHex.length >= 8) {
+    // MQTT relay command parameters use the normal parameter store/download
+    // path, but are limited to complete FC05 writes so the device can safely
+    // execute only the configured coil packet after an MQTT trigger.
+    if (parameterType === 26) {
+      if (parameterSource !== 12 || cleanedModbusHex.length !== 16 ||
+          cleanedModbusHex.substring(2, 4) !== '05') {
+        return res.status(400).json({
+          error: 'MQTT relay commands require source 12 and one complete 8-byte FC05 frame',
+        });
+      }
+      const check = validateModbusRtuRequest(cleanedModbusHex);
+      if (!check.valid) {
+        return res.status(400).json({ error: `Invalid Modbus frame: ${check.error}` });
+      }
+    } else if (cleanedModbusHex.length >= 8) {
       const check = validateModbusRtuRequest(cleanedModbusHex);
       if (!check.valid) {
         return res.status(400).json({ error: `Invalid Modbus frame: ${check.error}` });
@@ -443,11 +458,15 @@ router.get('/devices/:systemId/telemetry', async (req, res) => {
       return res.json({ records: [] });
     }
 
-    // Build map of param_index -> param_name
+    // Build metadata for sensor indices. Type 26 rows are stored/downloaded
+    // like normal PARA_CONFIG but are command-only and must not appear as
+    // telemetry readings.
     const paramDocs = await DeviceParameter.find({ system_id: device.system_id }).lean();
     const paramNameMap = new Map();
+    const commandOnlyIndexes = new Set();
     for (const p of paramDocs) {
       paramNameMap.set(p.param_index, p.param_name);
+      if (Number(p.para_type) === 26) commandOnlyIndexes.add(p.param_index);
     }
 
     const records = recordDocs.map((r) => ({
@@ -460,10 +479,12 @@ router.get('/devices/:systemId/telemetry', async (req, res) => {
       relay1_status: r.relay1_status,
       relay2_status: r.relay2_status,
       relay3_status: r.relay3_status,
-      values: (r.values || []).map((v) => ({
-        ...v,
-        param_name: paramNameMap.get(v.param_index) || null,
-      })),
+      values: (r.values || [])
+        .filter((v) => !commandOnlyIndexes.has(v.param_index))
+        .map((v) => ({
+          ...v,
+          param_name: paramNameMap.get(v.param_index) || null,
+        })),
     }));
 
     return res.json({ records });
