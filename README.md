@@ -11,6 +11,7 @@ Built with **Node.js (ESM)**, **Express**, and **MongoDB (Mongoose)**.
 - **Device Provisioning & Registration (`POST /api/register`)**: Device registers via `IMIENumber` and receives `$SysID=<8-char hex>#`.
 - **System Configuration (`POST /api/system-config`)**: Serves operational intervals (acquisition/transmission) and backend routes.
 - **DAQ Parameter Configuration (`POST /api/param-config`)**: Formats 30-character compact parameter strings with Modbus RTU hex packets into device EEPROM.
+- **MQTT-triggered Modbus relay commands**: Configure FC05 ON/OFF frames as parameter type `26`; these rows download through normal parameter configuration, are excluded from scheduled acquisition, and execute only when MQTT sends `{"type":"RELAY_PARAMETER","parameterId":N,"commandId":"web"}` to the configured device command topic. Configure each channel/state action as its own parameter row (coil 0-7 maps to relay channels 1-8).
 - **Telemetry Ingestion (`POST /api/data`)**: Ingests `DATA000` hex payloads containing 26-byte wire headers and IEEE-754 Little-Endian float parameters with sentinel detection (`-2222.0` = TIMEOUT, `-3333.0` = COMM_ERROR). Responds with `>$IST=YYYYMMDDHHmmss#` for RTC clock sync.
 - **Relay Modules & MQTT Control (`POST /api/relay-config`)**: Configures external Modbus RTU 8-channel relay boards (0 to 16 modules) and Quectel cellular modem MQTT 3.1.1 credentials.
 - **⚡ Web Configuration Studio**: Interactive dashboard served at `http://localhost:8080/` with:
