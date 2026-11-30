@@ -493,7 +493,7 @@
           <div class="card-header">
             <div>
               <div class="card-title">⚡ Modbus RTU & DAQ Parameter Builder</div>
-              <div class="card-desc">Interactive Modbus query frame generator with automatic CRC-16 (0xA001)</div>
+              <div class="card-desc">Modbus read and FC05 relay frame generator with automatic CRC-16 (0xA001)</div>
             </div>
           </div>
 
@@ -510,6 +510,15 @@
                 <label class="form-label">Parameter Index <span>(0 to 199)</span></label>
                 <input type="number" id="paramIndex" min="0" max="199" value="0" required>
               </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Parameter Purpose</label>
+              <select id="paramPurpose" onchange="handleParameterPurpose()">
+                <option value="0" selected>DAQ measurement (polled and uploaded)</option>
+                <option value="26">MQTT-triggered relay command (stored, not polled)</option>
+              </select>
+              <div class="card-desc" style="margin-top:0.35rem;">Relay commands remain normal PARA_CONFIG rows. The device sends the stored FC05 packet only after MQTT requests its parameter index.</div>
             </div>
 
             <!-- Parameter Name & Source -->
@@ -540,7 +549,7 @@
             <!-- Modbus RTU Query Config -->
             <div style="background: rgba(0,0,0,0.25); border: 1px dashed var(--border-color); border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
               <div style="font-size: 0.825rem; font-weight: 700; color: #60a5fa; margin-bottom: 0.75rem;">
-                Modbus RTU Query Frame Generator
+                Modbus RTU Request Frame Generator
               </div>
 
               <div class="grid-2">
@@ -555,6 +564,7 @@
                     <option value="4">04: Read Input Registers</option>
                     <option value="1">01: Read Coils</option>
                     <option value="2">02: Read Discrete Inputs</option>
+                    <option value="5">05: Write Single Coil (ON=65280, OFF=0)</option>
                   </select>
                 </div>
               </div>
@@ -565,14 +575,14 @@
                   <input type="number" id="mbRegister" min="0" max="65535" value="0" oninput="generateModbusPacket()">
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Quantity / Points to Read</label>
-                  <input type="number" id="mbCount" min="1" max="125" value="2" oninput="generateModbusPacket()">
+                  <label class="form-label">Quantity / Write Value <span class="extra">FC05 ON=65280, OFF=0</span></label>
+                  <input type="number" id="mbCount" min="0" max="65535" value="2" oninput="generateModbusPacket()">
                 </div>
               </div>
 
               <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label">Generated Modbus Request Hex <span class="extra" id="modbusHexLength">0/29 chars</span></label>
-                <input type="text" id="mbHex" class="mono" readonly style="color: #38bdf8; font-weight: 600;">
+                <label class="form-label">Modbus Request Hex <span class="extra" id="modbusHexLength">0/29 chars</span></label>
+                <input type="text" id="mbHex" class="mono" oninput="updateParamPreview()" placeholder="e.g. 01050000FF008C3A" style="color: #38bdf8; font-weight: 600;">
               </div>
             </div>
 
@@ -933,15 +943,17 @@
       const slave = parseInt(document.getElementById('mbSlave').value) || 1;
       const fc = parseInt(document.getElementById('mbFunction').value) || 3;
       const reg = parseInt(document.getElementById('mbRegister').value) || 0;
-      const cnt = parseInt(document.getElementById('mbCount').value) || 2;
+      const parsedCount = parseInt(document.getElementById('mbCount').value, 10);
+      const cnt = Number.isNaN(parsedCount) ? 2 : parsedCount;
 
+      const valueOrCount = (fc === 5) ? cnt : Math.max(1, cnt);
       const bytes = [
         slave & 0xFF,
         fc & 0xFF,
         (reg >> 8) & 0xFF,
         reg & 0xFF,
-        (cnt >> 8) & 0xFF,
-        cnt & 0xFF
+        (valueOrCount >> 8) & 0xFF,
+        valueOrCount & 0xFF
       ];
 
       let rawHex = '';
@@ -956,13 +968,40 @@
       updateParamPreview();
     }
 
+    function handleParameterPurpose() {
+      const commandOnly = document.getElementById('paramPurpose').value === '26';
+      const source = document.getElementById('paramSource');
+      const functionCode = document.getElementById('mbFunction');
+      const baud = document.getElementById('paramBaud');
+      const serialFields = ['paramBaud', 'paramDataBits', 'paramParity', 'paramStopBits'];
+      serialFields.forEach(id => { document.getElementById(id).disabled = commandOnly; });
+      if (commandOnly) {
+        source.value = '12';
+        source.disabled = true;
+        functionCode.value = '5';
+        baud.value = '0'; // Relay modules use 9600 8N1.
+        document.getElementById('paramDataBits').value = '0';
+        document.getElementById('paramParity').value = '0';
+        document.getElementById('paramStopBits').value = '0';
+        document.getElementById('paramTimeout').value = '1500';
+        document.getElementById('mbCount').value = '65280';
+      } else {
+        source.disabled = false;
+        if (functionCode.value === '5') functionCode.value = '3';
+        if (document.getElementById('mbCount').value === '65280') {
+          document.getElementById('mbCount').value = '2';
+        }
+      }
+      generateModbusPacket();
+    }
+
     // --- Update 30-Character Compact Wire String Preview ---
     function updateParamPreview() {
       const name = (document.getElementById('paramName').value || '').substring(0, 9);
       document.getElementById('nameCount').textContent = `${9 - name.length} chars left`;
 
       const source = String(document.getElementById('paramSource').value).padStart(2, '0');
-      const ptype = '00';
+      const ptype = String(document.getElementById('paramPurpose').value).padStart(2, '0');
       const rsMode = '0';
       const rsDataType = '1';
       const baud = document.getElementById('paramBaud').value;
@@ -1118,7 +1157,7 @@
             <tr>
               <td class="mono"><strong>#${p.param_index}</strong></td>
               <td><strong>${escapeHtml(p.param_name)}</strong></td>
-              <td><span class="badge badge-info">${p.source_type === 12 ? 'RS485' : 'Src ' + p.source_type}</span></td>
+              <td><span class="badge ${p.para_type === 26 ? 'badge-warning' : 'badge-info'}">${p.para_type === 26 ? 'MQTT relay' : (p.source_type === 12 ? 'RS485' : 'Src ' + p.source_type)}</span></td>
               <td class="mono" style="font-size: 0.75rem; color: #38bdf8;">${p.modbus_req_hex || '--'}</td>
               <td class="mono" style="font-size: 0.75rem;">×${p.mul_factor} +${p.add_factor}</td>
               <td class="mono">${p.timeout_ms}ms</td>
@@ -1145,6 +1184,7 @@
         param_index: parseInt(document.getElementById('paramIndex').value),
         param_name: document.getElementById('paramName').value.trim(),
         source_type: parseInt(document.getElementById('paramSource').value),
+        para_type: parseInt(document.getElementById('paramPurpose').value),
         baud_rate: parseInt(document.getElementById('paramBaud').value),
         data_bits: parseInt(document.getElementById('paramDataBits').value),
         parity: parseInt(document.getElementById('paramParity').value),
@@ -1186,6 +1226,12 @@
 
     function resetParamForm() {
       document.getElementById('paramName').value = '';
+      document.getElementById('paramPurpose').value = '0';
+      document.getElementById('paramSource').disabled = false;
+      ['paramBaud', 'paramDataBits', 'paramParity', 'paramStopBits'].forEach(id => {
+        document.getElementById(id).disabled = false;
+      });
+      document.getElementById('mbFunction').value = '3';
       document.getElementById('mbRegister').value = 0;
       document.getElementById('mbCount').value = 2;
       generateModbusPacket();
