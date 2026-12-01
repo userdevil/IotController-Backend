@@ -79,6 +79,10 @@ npm test
 
 ---
 
+## MQTT transport settings
+
+Relay configuration includes `MQTT_TRANSPORT` (`tcp` or `websocket_tls`) and `MQTT_WS_PATH` (default `/mqtt`). The management page stores these as `mqtt_transport` and `mqtt_ws_path`. A Cloudflare Tunnel HTTP service targeting a WebSocket listener on origin port 9001 is accessed by external clients over WSS on port 443; 9001 is the tunnel origin port. The EC200U firmware must implement WSS/WebSocket framing before selecting `websocket_tls`. Its current native `QMT*` MQTT client speaks raw MQTT/TCP and cannot use the HTTP tunnel route.
+
 ## 📡 API Endpoints Summary
 
 ### Firmware Endpoints
