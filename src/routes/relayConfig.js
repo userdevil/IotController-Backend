@@ -54,6 +54,8 @@ router.post('/', async (req, res) => {
       SYSTEM_ID: configSysId.toUpperCase(),
       MQTT_BROKER: device.mqtt_broker || 'broker.example.net',
       MQTT_PORT: device.mqtt_port || 1883,
+      MQTT_TRANSPORT: device.mqtt_transport || 'tcp',
+      MQTT_WS_PATH: device.mqtt_ws_path || '/mqtt',
       MQTT_CLIENT_ID: device.mqtt_client_id || `device-${configSysId.toUpperCase()}`,
       MQTT_USERNAME: device.mqtt_username || 'device-user',
       MQTT_PASSWORD: device.mqtt_password || '',
