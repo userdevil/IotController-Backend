@@ -709,7 +709,7 @@
           <div class="card-header">
             <div>
               <div class="card-title">📡 MQTT Broker & Topics</div>
-              <div class="card-desc">Quectel cellular modem MQTT 3.1.1 credentials & relay topics</div>
+              <div class="card-desc">Configure native TCP MQTT or secure MQTT over WebSocket</div>
             </div>
           </div>
 
@@ -724,11 +724,25 @@
             <div class="grid-2">
               <div class="form-group">
                 <label class="form-label">MQTT Broker Host</label>
-                <input type="text" id="mqttBroker" placeholder="broker.example.net">
+                <input type="text" id="mqttBroker" placeholder="mqtt.mavinsandeep.co.in">
               </div>
               <div class="form-group">
                 <label class="form-label">Port</label>
                 <input type="number" id="mqttPort" value="1883">
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label">Transport</label>
+                <select id="mqttTransport" onchange="updateMqttTransportFields()">
+                  <option value="tcp">Native MQTT/TCP</option>
+                  <option value="websocket_tls">Secure WebSocket (WSS)</option>
+                </select>
+              </div>
+              <div class="form-group" id="mqttWsPathGroup" style="display:none;">
+                <label class="form-label">WebSocket Path</label>
+                <input type="text" id="mqttWsPath" value="/mqtt" maxlength="64">
               </div>
             </div>
 
@@ -1277,6 +1291,9 @@
 
         document.getElementById('mqttBroker').value = dev.mqtt_broker || '';
         document.getElementById('mqttPort').value = dev.mqtt_port || 1883;
+        document.getElementById('mqttTransport').value = dev.mqtt_transport || 'tcp';
+        document.getElementById('mqttWsPath').value = dev.mqtt_ws_path || '/mqtt';
+        updateMqttTransportFields();
         document.getElementById('mqttClientId').value = dev.mqtt_client_id || `device-${dev.config_system_id}`;
         document.getElementById('mqttUsername').value = dev.mqtt_username || '';
         document.getElementById('mqttPassword').value = dev.mqtt_password || '';
@@ -1352,6 +1369,14 @@
       }
     }
 
+    function updateMqttTransportFields() {
+      const isWss = document.getElementById('mqttTransport').value === 'websocket_tls';
+      document.getElementById('mqttWsPathGroup').style.display = isWss ? '' : 'none';
+      if (isWss && document.getElementById('mqttPort').value === '1883') {
+        document.getElementById('mqttPort').value = '443';
+      }
+    }
+
     async function saveDeviceMqtt(e) {
       e.preventDefault();
       const sysId = document.getElementById('relayDeviceSelect').value;
@@ -1364,6 +1389,9 @@
         system_id: sysId,
         mqtt_broker: document.getElementById('mqttBroker').value.trim(),
         mqtt_port: parseInt(document.getElementById('mqttPort').value) || 1883,
+        mqtt_transport: document.getElementById('mqttTransport').value,
+        mqtt_ws_path: document.getElementById('mqttWsPath').value.trim() || '/mqtt',
+        imei: (devicesCache.find(d => d.system_id === sysId) || {}).imei,
         mqtt_client_id: document.getElementById('mqttClientId').value.trim(),
         mqtt_username: document.getElementById('mqttUsername').value.trim(),
         mqtt_password: document.getElementById('mqttPassword').value.trim(),
