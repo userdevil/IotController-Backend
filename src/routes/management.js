@@ -74,6 +74,7 @@ router.post('/devices', async (req, res) => {
       server_add,
       server_port,
       server_path,
+      data_app,
       acq_interval_min,
       trans_interval_min,
       mqtt_broker,
@@ -111,6 +112,7 @@ router.post('/devices', async (req, res) => {
       if (server_add !== undefined) updateData.server_add = server_add;
       if (server_port !== undefined) updateData.server_port = server_port;
       if (server_path !== undefined) updateData.server_path = server_path;
+      if (data_app !== undefined) updateData.data_app = data_app;
       if (acq_interval_min !== undefined) updateData.acq_interval_min = acq_interval_min;
       if (trans_interval_min !== undefined) updateData.trans_interval_min = trans_interval_min;
       if (mqtt_broker !== undefined) updateData.mqtt_broker = mqtt_broker;
@@ -153,6 +155,7 @@ router.post('/devices', async (req, res) => {
         server_add: server_add || process.env.DEFAULT_SERVER_ADD || 'localhost',
         server_port: server_port || process.env.DEFAULT_SERVER_PORT || '8080',
         server_path: server_path || process.env.DEFAULT_SERVER_PATH || '/',
+        data_app: data_app || process.env.DEFAULT_DATA_APP || 'api/data',
         acq_interval_min: acq_interval_min || 1,
         trans_interval_min: trans_interval_min || 1,
         mqtt_broker: mqtt_broker || 'broker.example.net',
