@@ -741,8 +741,8 @@
                 </select>
               </div>
               <div class="form-group" id="mqttWsPathGroup" style="display:none;">
-                <label class="form-label">WebSocket Path</label>
-                <input type="text" id="mqttWsPath" value="/mqtt" maxlength="64">
+                <label class="form-label">WebSocket Endpoint</label>
+                <input type="text" value="mqtt.mavinsandeep.co.in:443/" readonly>
               </div>
             </div>
 
@@ -1292,7 +1292,7 @@
         document.getElementById('mqttBroker').value = dev.mqtt_broker || '';
         document.getElementById('mqttPort').value = dev.mqtt_port || 1883;
         document.getElementById('mqttTransport').value = dev.mqtt_transport || 'tcp';
-        document.getElementById('mqttWsPath').value = dev.mqtt_ws_path || '/mqtt';
+
         updateMqttTransportFields();
         document.getElementById('mqttClientId').value = dev.mqtt_client_id || `device-${dev.config_system_id}`;
         document.getElementById('mqttUsername').value = dev.mqtt_username || '';
@@ -1390,7 +1390,7 @@
         mqtt_broker: document.getElementById('mqttBroker').value.trim(),
         mqtt_port: parseInt(document.getElementById('mqttPort').value) || 1883,
         mqtt_transport: document.getElementById('mqttTransport').value,
-        mqtt_ws_path: document.getElementById('mqttWsPath').value.trim() || '/mqtt',
+        mqtt_ws_path: '/',
         imei: (devicesCache.find(d => d.system_id === sysId) || {}).imei,
         mqtt_client_id: document.getElementById('mqttClientId').value.trim(),
         mqtt_username: document.getElementById('mqttUsername').value.trim(),
