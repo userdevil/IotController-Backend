@@ -52,6 +52,8 @@ const deviceSchema = new mongoose.Schema(
     trans_interval_min: { type: Number, default: 1 },
     mqtt_broker: { type: String, default: 'broker.example.net' },
     mqtt_port: { type: Number, default: 1883 },
+    mqtt_transport: { type: String, enum: ['tcp', 'websocket_tls'], default: 'tcp' },
+    mqtt_ws_path: { type: String, default: '/mqtt' },
     mqtt_client_id: { type: String, default: '' },
     mqtt_username: { type: String, default: '' },
     mqtt_password: { type: String, default: '' },

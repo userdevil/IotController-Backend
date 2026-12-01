@@ -78,6 +78,8 @@ router.post('/devices', async (req, res) => {
       trans_interval_min,
       mqtt_broker,
       mqtt_port,
+      mqtt_transport,
+      mqtt_ws_path,
       mqtt_client_id,
       mqtt_username,
       mqtt_password,
@@ -113,6 +115,19 @@ router.post('/devices', async (req, res) => {
       if (trans_interval_min !== undefined) updateData.trans_interval_min = trans_interval_min;
       if (mqtt_broker !== undefined) updateData.mqtt_broker = mqtt_broker;
       if (mqtt_port !== undefined) updateData.mqtt_port = mqtt_port;
+      if (mqtt_transport !== undefined) {
+        if (!['tcp', 'websocket_tls'].includes(mqtt_transport)) {
+          return res.status(400).json({ error: 'MQTT transport must be tcp or websocket_tls' });
+        }
+        updateData.mqtt_transport = mqtt_transport;
+      }
+      if (mqtt_ws_path !== undefined) {
+        const path = String(mqtt_ws_path).trim();
+        if (!path.startsWith('/') || path.length > 64 || /[\r\n\s]/.test(path)) {
+          return res.status(400).json({ error: 'MQTT WebSocket path must start with / and contain no whitespace' });
+        }
+        updateData.mqtt_ws_path = path;
+      }
       if (mqtt_client_id !== undefined) updateData.mqtt_client_id = mqtt_client_id;
       if (mqtt_username !== undefined) updateData.mqtt_username = mqtt_username;
       if (mqtt_password !== undefined) updateData.mqtt_password = mqtt_password;
@@ -142,6 +157,8 @@ router.post('/devices', async (req, res) => {
         trans_interval_min: trans_interval_min || 1,
         mqtt_broker: mqtt_broker || 'broker.example.net',
         mqtt_port: mqtt_port || 1883,
+        mqtt_transport: mqtt_transport || 'tcp',
+        mqtt_ws_path: mqtt_ws_path || '/mqtt',
         mqtt_client_id: mqtt_client_id || `device-${reverseHexBytes(wireId)}`,
         mqtt_username: mqtt_username || '',
         mqtt_password: mqtt_password || '',
