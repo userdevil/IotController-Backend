@@ -59,6 +59,8 @@ const deviceSchema = new mongoose.Schema(
     mqtt_password: { type: String, default: '' },
     mqtt_command_topic: { type: String, default: '' },
     mqtt_status_topic: { type: String, default: '' },
+    // Single relay command slot; never stores a command queue.
+    relay_command: { type: mongoose.Schema.Types.Mixed, default: null },
     last_seen_at: { type: Date },
     created_at: { type: Date, default: Date.now },
   },
