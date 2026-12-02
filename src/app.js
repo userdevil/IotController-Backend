@@ -7,6 +7,7 @@ import paramConfigRouter from './routes/paramConfig.js';
 import dataTransferRouter from './routes/dataTransfer.js';
 import relayConfigRouter from './routes/relayConfig.js';
 import managementRouter from './routes/management.js';
+import relayCommandRouter from './routes/relayCommand.js';
 
 const app = express();
 
@@ -37,6 +38,7 @@ app.use('/api/param-config', paramConfigRouter);
 app.use('/api/data', dataTransferRouter);
 app.use('/api/relay-config', relayConfigRouter);
 app.use('/api/manage', managementRouter);
+app.use('/api', relayCommandRouter);
 
 // 404 handler
 app.use((req, res) => {
