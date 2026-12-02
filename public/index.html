@@ -445,6 +445,7 @@
     <button class="tab-btn active" onclick="switchTab('devicesTab')">📱 Devices</button>
     <button class="tab-btn" onclick="switchTab('modbusTab')">⚙️ DAQ & Modbus Config</button>
     <button class="tab-btn" onclick="switchTab('relaysTab')">🔌 Relay Modules</button>
+    <a class="tab-btn" href="/relay-control.html" style="text-decoration:none">🎛️ Relay Control</a>
     <button class="tab-btn" onclick="switchTab('telemetryTab')">📊 Live Telemetry</button>
   </nav>
 
@@ -702,112 +703,19 @@
 
     <!-- 3. RELAY MODULES TAB -->
     <section id="relaysTab" class="tab-content">
-      <div class="grid-2">
-
-        <!-- MQTT Settings -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">📡 MQTT Broker & Topics</div>
-              <div class="card-desc">Configure native TCP MQTT or secure MQTT over WebSocket</div>
-            </div>
-          </div>
-
-          <form id="mqttForm" onsubmit="saveDeviceMqtt(event)">
-            <div class="form-group">
-              <label class="form-label">Select Device</label>
-              <select id="relayDeviceSelect" onchange="loadRelaySettings()" required>
-                <option value="">-- Select a device --</option>
-              </select>
-            </div>
-
-            <div class="grid-2">
-              <div class="form-group">
-                <label class="form-label">MQTT Broker Host</label>
-                <input type="text" id="mqttBroker" placeholder="mqtt.mavinsandeep.co.in">
-              </div>
-              <div class="form-group">
-                <label class="form-label">Port</label>
-                <input type="number" id="mqttPort" value="1883">
-              </div>
-            </div>
-
-            <div class="grid-2">
-              <div class="form-group">
-                <label class="form-label">Transport</label>
-                <select id="mqttTransport" onchange="updateMqttTransportFields()">
-                  <option value="tcp">Native MQTT/TCP</option>
-                  <option value="websocket_tls">Secure WebSocket (WSS)</option>
-                </select>
-              </div>
-              <div class="form-group" id="mqttWsPathGroup" style="display:none;">
-                <label class="form-label">WebSocket Endpoint</label>
-                <input type="text" value="mqtt.mavinsandeep.co.in:443/" readonly>
-              </div>
-            </div>
-
-            <div class="grid-2">
-              <div class="form-group">
-                <label class="form-label">Client ID</label>
-                <input type="text" id="mqttClientId">
-              </div>
-              <div class="form-group">
-                <label class="form-label">Username</label>
-                <input type="text" id="mqttUsername">
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">Password</label>
-              <input type="password" id="mqttPassword" placeholder="••••••••">
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">Command Topic (QoS 1)</label>
-              <input type="text" id="mqttCommandTopic" class="mono">
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">Status / Echo Topic (QMTPUBEX)</label>
-              <input type="text" id="mqttStatusTopic" class="mono">
-            </div>
-
-            <button type="submit" class="btn btn-primary">Update MQTT Settings</button>
-          </form>
-        </div>
-
-        <!-- Modbus RTU Relay Modules List -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">🔌 Modbus RTU Relay Modules</div>
-              <div class="card-desc">Up to 16 external 8-channel relay modules on the RS485 bus (9600 8N1)</div>
-            </div>
-            <button class="btn btn-primary btn-sm" onclick="addRelayModuleRow()">+ Add Module</button>
-          </div>
-
-          <div class="table-container">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Modbus Slave ID (1-247)</th>
-                  <th>Channels</th>
-                  <th>Coil Start Address</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="relayModulesTableBody">
-                <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">Select a device to load relay modules</td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div style="margin-top: 1.25rem;">
-            <button class="btn btn-primary" onclick="saveRelayModules()">💾 Save Relay Modules</button>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🔌 Fixed Modbus RTU Relay Module</div>
+            <div class="card-desc">One 8-channel module, slave ID 1, 9600 baud, 8N1. Relay actions use the device HTTPS API.</div>
           </div>
         </div>
-
+        <p style="color:var(--text-muted);line-height:1.6;">
+          Relay switching is built into firmware and does not need MQTT credentials, a WSS endpoint, or an editable DAQ/relay map.
+          The controller polls the backend for one pending command, performs the FC05 write, then reports the response.
+          Only one relay command can be active for a device at a time.
+        </p>
+        <a class="btn btn-primary" href="/relay-control.html" style="display:inline-block;text-decoration:none;margin-top:.5rem;">🎛️ Open Relay Control</a>
       </div>
     </section>
 

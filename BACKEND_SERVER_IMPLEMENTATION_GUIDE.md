@@ -462,74 +462,64 @@ if __name__ == "__main__":
 
 ---
 
-## Relay module configuration and MQTT control
+## HTTPS relay command API
 
-External relay modules are configured independently from the controller’s sensor parameters. The firmware downloads this endpoint after the parameter configuration succeeds:
+The relay module configuration is fixed in firmware: Modbus slave ID 01, eight channels, 9600 baud, 8N1, coils 0–7. Relay control is independent of DAQ parameter rows and does not use MQTT/WSS or `/api/relay-config`. The browser creates one server-side command slot; the device polls over HTTPS, executes the fixed FC05 frame, then reports the Modbus echo result.
 
-```http
-POST /relayModulesConfigPost.aspx
-Content-Type: application/json
+### Create a command from the web UI
+
+`POST /api/manage/devices/:systemId/relay-commands`
+
+```json
+{ "module": 1, "channel": 1, "state": "ON" }
 ```
 
-Request:
+The API responds with HTTP 202 and a short `commandId`. It returns HTTP 409 while a prior command is pending or claimed. The server never stores a list of commands. A command expires after 60 seconds if it is not completed.
+
+### Device poll
+
+`POST /api/relay-command/poll`
+
+```json
+{ "TYPE": "RELAY_COMMAND_POLL", "SYSTEM_ID": "00000D5E" }
+```
+
+No work is returned as `{"status":"idle"}`. An available command is claimed and returned in the format parsed by firmware:
+
+```json
+{ "status": "command", "commandId": "m4k-abc123", "module": "01", "channel": "1", "state": "ON" }
+```
+
+The device checks the RS485 bus before polling, sends the precomputed FC05 frame, and verifies the returned frame echo. For slave 01/channel 1 ON, bytes are `01 05 00 00 FF 00 8C 3A`.
+
+### Device result
+
+After the Modbus operation, the device calls `POST /api/relay-command/result`:
 
 ```json
 {
-  "TYPE": "RELAY_MODULE_CONFIG",
-  "SYSTEM_ID": "00000D5E"
-}
-```
-
-Return a JSON object using this schema. `MODULES` may contain zero through 16 modules; each configured module uses eight channels. The RTU line is fixed to 9600 baud, 8 data bits, no parity, one stop bit. `coilStart` is the zero-based coil address of channel 1.
-
-```json
-{
-  "TYPE": "RELAY_MODULE_CONFIG",
+  "TYPE": "RELAY_COMMAND_RESULT",
   "SYSTEM_ID": "00000D5E",
-  "MQTT_BROKER": "broker.example.net",
-  "MQTT_PORT": 1883,
-  "MQTT_CLIENT_ID": "device-00000D5E",
-  "MQTT_USERNAME": "device-user",
-  "MQTT_PASSWORD": "device-secret",
-  "MQTT_COMMAND_TOPIC": "devices/00000D5E/relay/set",
-  "MQTT_STATUS_TOPIC": "devices/00000D5E/relay/status",
-  "MODULES": [
-    { "slaveId": 1, "channels": 8, "coilStart": 0 },
-    { "slaveId": 2, "channels": 8, "coilStart": 0 }
-  ]
-}
-```
-
-`SYSTEM_ID` must match the requesting device. Each `slaveId` must be unique among the configured modules, in the Modbus RTU range 1–247, and distinct from every other slave on the shared RS485 bus. `channels` is currently required to be 8; `coilStart` plus seven must fit in the 16-bit coil address range. The firmware persists this response separately in external EEPROM. An invalid response leaves the separate download flag set so the device retries the endpoint.
-
-Publish relay commands to `MQTT_COMMAND_TOPIC` as JSON. `module` identifies the configured module by its one-byte Modbus slave ID written as two hexadecimal characters; `channel` is decimal 1–8.
-
-```json
-{
-  "commandId": "cmd-1042",
-  "module": "01",
-  "channel": "03",
-  "state": "ON"
-}
-```
-
-At startup, the firmware configures the modem’s MQTT receive mode and MQTT 3.1.1, opens the configured broker, authenticates with the supplied client credentials, and subscribes to the command topic at QoS 1. It handles modem receive and disconnect URCs and runs a disconnect/close/reconnect sequence after failures. Use `state` values `ON` and `OFF`. The device maps the request to the module’s configured coil address and writes it using Modbus RTU function 05 (`FF00` for ON, `0000` for OFF). It checks the Modbus response echo before reporting success. The device handles one channel command at a time and waits for its active sensor bus transaction to finish before issuing a write. Invalid modules, channels, topics, or states are ignored.
-
-For a command with an optional `commandId`, the device publishes the result to `MQTT_STATUS_TOPIC` using the modem’s fixed-length `QMTPUBEX` command at QoS 1:
-
-```json
-{
-  "commandId": "cmd-1042",
-  "module": "01",
-  "channel": "3",
-  "state": "ON",
+  "commandId": "m4k-abc123",
   "result": "OK"
 }
 ```
 
-`result` is `ERROR` when the Modbus response fails or does not echo the requested FC05 frame. Keep command and status topic ACLs restricted to this device. The firmware currently uses a non-TLS MQTT connection; configure a broker endpoint reachable over the cellular data connection.
+`result` is `OK` only when the Modbus response matches the expected FC05 echo; otherwise it is `ERROR`. The web control page polls the command status endpoint until the device result is stored. The command ID is intentionally short enough for the firmware buffer.
 
-The existing HTTP exchange transports the downloaded broker credentials, so protect the endpoint with the deployment’s device-authentication and TLS strategy where available. The modem MQTT connection currently uses the broker and credentials above without a TLS AT-command setup.
+### Example API calls
+
+```bash
+curl -i -X POST "https://iot.mavinsandeep.co.in/api/manage/devices/0000000F/relay-commands" \\
+  -H "Content-Type: application/json" \\
+  -d '{"module":1,"channel":1,"state":"ON"}'
+
+curl -i -X POST "https://iot.mavinsandeep.co.in/api/relay-command/poll" \\
+  -H "Content-Type: application/json" \\
+  -d '{"TYPE":"RELAY_COMMAND_POLL","SYSTEM_ID":"0000000F"}'
+```
+
+Cloudflare Tunnel terminates public HTTPS on port 443 and forwards the requests to the backend HTTP service on port 8085. The firmware polls every five seconds when the network and RS485 bus are available.
 
 ## 5. Testing & Verification Guide
 
