@@ -36,8 +36,11 @@ button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#347cf6;borde
 </section></main>
 <script>
 (()=>{
+ const API_BASE='https://iot.mavinsandeep.co.in';
  const $=id=>document.getElementById(id), logEl=$('log'), statusEl=$('status');
  let inFlight=false, timers=[];
+ function apiUrl(path){return API_BASE+path;}
+ function fetchError(e){return e instanceof TypeError?'Cannot reach '+API_BASE+'. Check the backend URL or Cloudflare Tunnel.':e.message;}
  function log(s,color=''){const line=document.createElement('div');if(color)line.style.color=color;line.textContent=new Date().toLocaleTimeString()+'  '+s;logEl.appendChild(line);logEl.scrollTop=logEl.scrollHeight;}
  function id(){return $('sysid').value.trim().toUpperCase();}
  function valid(){return /^[0-9A-F]{8}$/.test(id());}
@@ -46,15 +49,15 @@ button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#347cf6;borde
    if(inFlight||!valid()){log('Enter a valid 8 digit hexadecimal device ID first.','#ff9a9a');return;}
    setBusy(true);button.closest('.channel').querySelector('small').textContent='Sending '+state+'…';
    try{
-     const r=await fetch('/api/manage/devices/'+encodeURIComponent(id())+'/relay-commands',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({module:1,channel,state})});
+     const r=await fetch(apiUrl('/api/manage/devices/'+encodeURIComponent(id())+'/relay-commands'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({module:1,channel,state})});
      const d=await r.json();if(!r.ok)throw new Error(d.error||'API request failed');
      log('Command accepted by API: '+d.commandId+' ('+state+', channel '+channel+').');
      button.closest('.channel').querySelector('small').textContent='Waiting for device…';
      poll(d.commandId,channel,state);
-   }catch(e){log(e.message,'#ff9a9a');button.closest('.channel').querySelector('small').textContent='Command rejected';setBusy(false);}
+   }catch(e){log(fetchError(e),'#ff9a9a');button.closest('.channel').querySelector('small').textContent='Command rejected';setBusy(false);}
  }
  async function poll(commandId,channel,state){
-   const started=Date.now(), url='/api/manage/devices/'+encodeURIComponent(id())+'/relay-commands/'+encodeURIComponent(commandId);
+   const started=Date.now(), url=apiUrl('/api/manage/devices/'+encodeURIComponent(id())+'/relay-commands/'+encodeURIComponent(commandId));
    let lastReportedStatus='';
    const tick=async()=>{
      try{
@@ -74,12 +77,12 @@ button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#347cf6;borde
        lastReportedStatus=d.status;
        if(Date.now()-started>90000){log('Still waiting for device. Check cellular connection and firmware API poll logs.','#ffb86b');statusEl.textContent='Waiting for device';return;}
        timers.push(setTimeout(tick,3000));
-     }catch(e){log(e.message,'#ff9a9a');setBusy(false);}
+     }catch(e){log(fetchError(e),'#ff9a9a');setBusy(false);}
    };
    timers.push(setTimeout(tick,1500));
  }
  function render(){for(let n=1;n<=8;n++){const c=document.createElement('article');c.className='channel';c.innerHTML='<h2>Channel '+n+'</h2><div class="buttons"><button class="on" disabled>ON</button><button class="off" disabled>OFF</button></div><small>Ready</small>';const [on,off]=c.querySelectorAll('button');on.onclick=()=>command(n,'ON',on);off.onclick=()=>command(n,'OFF',off);$('channels').appendChild(c);} }
- $('refresh').onclick=async()=>{if(!valid()){log('System ID must contain 8 hexadecimal digits.','#ff9a9a');return;}try{const r=await fetch('/api/manage/devices/'+encodeURIComponent(id()));const d=await r.json();if(!r.ok)throw new Error(d.error||'Device lookup failed');log('Device found: '+(d.device.name||d.device.system_id));}catch(e){log(e.message,'#ff9a9a');}};
+ $('refresh').onclick=async()=>{if(!valid()){log('System ID must contain 8 hexadecimal digits.','#ff9a9a');return;}try{const r=await fetch(apiUrl('/api/manage/devices/'+encodeURIComponent(id())));const d=await r.json();if(!r.ok)throw new Error(d.error||'Device lookup failed');log('Device found: '+(d.device.name||d.device.system_id));}catch(e){log(fetchError(e),'#ff9a9a');}};
  $('sysid').addEventListener('input',()=>{if(!inFlight)document.querySelectorAll('.channel small').forEach(x=>x.textContent='Ready');});
  render();document.querySelectorAll('.channel button').forEach(b=>b.disabled=false);
 })();
