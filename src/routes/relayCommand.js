@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { Device } from '../db/models/index.js';
 import { reverseHexBytes } from '../utils/hexCodec.js';
@@ -111,7 +111,7 @@ router.post('/manage/devices/:systemId/relay-commands', async (req, res) => {
     }
 
     const now = Date.now();
-    const commandId = randomUUID();
+    const commandId = `${now.toString(36)}-${randomBytes(6).toString('hex')}`;
     const activeBefore = device.relay_command;
     const isActive = activeBefore && ['pending', 'claimed'].includes(activeBefore.status) &&
       now - Number(activeBefore.created_at || 0) <= COMMAND_TTL_MS;
