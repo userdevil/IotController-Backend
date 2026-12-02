@@ -55,6 +55,7 @@ button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#347cf6;borde
  }
  async function poll(commandId,channel,state){
    const started=Date.now(), url='/api/manage/devices/'+encodeURIComponent(id())+'/relay-commands/'+encodeURIComponent(commandId);
+   let lastReportedStatus='';
    const tick=async()=>{
      try{
        const r=await fetch(url,{cache:'no-store'}),d=await r.json();
@@ -64,6 +65,13 @@ button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#347cf6;borde
          document.querySelectorAll('.channel')[channel-1].querySelector('small').textContent=state+' → '+d.result;setBusy(false);return;
        }
        if(d.status==='expired'){log('Command expired before device completed it.','#ffb86b');setBusy(false);return;}
+       if(d.status==='claimed'){
+         document.querySelectorAll('.channel')[channel-1].querySelector('small').textContent='Device received command; Modbus result pending';
+         if(lastReportedStatus!=='claimed')log('Device claimed command '+commandId+'; waiting for the relay Modbus result.','#52e0a0');
+       } else if(d.status==='pending' && lastReportedStatus==='claimed'){
+         log('Command returned to pending; device may be retrying its poll.','#ffb86b');
+       }
+       lastReportedStatus=d.status;
        if(Date.now()-started>90000){log('Still waiting for device. Check cellular connection and firmware API poll logs.','#ffb86b');statusEl.textContent='Waiting for device';return;}
        timers.push(setTimeout(tick,3000));
      }catch(e){log(e.message,'#ff9a9a');setBusy(false);}
